@@ -6,6 +6,22 @@ Newest entries first.
 
 ---
 
+## 2026-12-29 — CI: tests run on every pull request
+
+- **What:**
+  - The `Run Tests` and `E2E Tests` workflows start on every pull request. Before, they only started on pull requests into `master` or `main`, so stacked pull requests were never tested.
+  - The test step is a plain `npm test`. It was `npm test -- --coverage || npm test`. npm doesn't pass that flag on to the workspaces, so it never produced coverage, and after a failure the `||` ran everything again and went green if the second run passed.
+  - `e2e-tests/README.md` says when the browser tests run.
+- **Why:** five open pull requests were waiting to be merged without a single CI result.
+- **Security:** no new permissions or secrets; both workflows stay read-only (`contents: read`). The Docker, Pages and release workflows still only react to runs on `master` or `main`.
+- **Cost:** a flaky test now fails the run instead of being retried silently.
+- **Verified:**
+  - Both files parse as YAML.
+  - The silent retry was reproduced in a small npm workspace: the first run fails, the second passes, and the step is green.
+  - `npm ci`, lint, `npm test` and `npm run build` pass locally on this branch.
+
+---
+
 ## 2026-11-09 — Live pill shows the server count, and says so when there are none
 
 - **What:** The toolbar's live pill now reads "Live · Beszel · 3 servers". When the source is reachable but returns no servers, it turns amber, reads "Live · Beszel · no servers" and explains the fix in its tooltip: share the servers with the read-only user, or set `SHARE_ALL_SYSTEMS=true`. The new strings (`live.servers` with plural forms, `live.noServers`, `live.noServersHint`) are translated in all 13 app languages and mirrored in `src/i18n`. `docs/LIVE.md` gained a troubleshooting row.
