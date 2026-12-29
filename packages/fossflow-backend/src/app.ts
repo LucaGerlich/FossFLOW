@@ -9,6 +9,7 @@ import type { AppConfig } from './config/config.js';
 import { IngestKeysService } from './ingest/ingest-keys.service.js';
 import { createOtlpHandler } from './ingest/otlp-handler.js';
 import { TrafficAggregator } from './traffic/aggregator.js';
+import { TrafficHub } from './traffic/hub.js';
 
 /** Builds the configured app without listening; shared by main.ts and tests. */
 export async function createApp(
@@ -22,6 +23,12 @@ export async function createApp(
       logger: process.env.NODE_ENV === 'test' ? false : undefined
     }
   );
+  configureApp(app);
+  return app;
+}
+
+/** Wiring shared by the real app and test apps built from a testing module. */
+export function configureApp(app: NestExpressApplication): void {
   // nginx on the same host is the only proxy; trust its X-Forwarded-For.
   app.set('trust proxy', 'loopback');
 
@@ -33,12 +40,12 @@ export async function createApp(
     '/api/otlp/v1/traces',
     createOtlpHandler({
       keys: app.get(IngestKeysService),
-      aggregator: app.get(TrafficAggregator)
+      aggregator: app.get(TrafficAggregator),
+      hub: app.get(TrafficHub)
     })
   );
   app.useBodyParser('json', { limit: '10mb' });
 
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
-  return app;
 }
