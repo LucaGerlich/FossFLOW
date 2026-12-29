@@ -74,7 +74,7 @@ FOSSFLOW_TEST_URL=http://localhost:8080 pytest -v
 
 Tests run automatically in GitHub Actions on:
 - Push to `master` or `main` branches
-- Pull requests to `master` or `main` branches
+- Every pull request
 
 The CI workflow:
 1. Builds the app
