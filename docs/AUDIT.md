@@ -6,6 +6,23 @@ Newest entries first.
 
 ---
 
+## 2026-12-29 — Fix: undo removes a drawn connector in one step
+
+- **What:**
+  - Drawing a connector is one undo step, in click mode and in drag mode. Before, every tile the pointer crossed added a step, and so did the final click, so undo walked back through the preview before the connector went away.
+  - `updateConnector` in `useScene.ts` takes `skipHistory`. The connector tool passes it for everything after `createConnector`, which already saved the state to undo to.
+  - The browser test `test_connector_undo_redo` clicks undo and redo once each. It used to click them twice.
+- **Why:** the first CI run on the stacked pull requests failed on this test, on every branch that has "Fix: every mouse step used the previous event's movement" (below). The old mouse bug swallowed one of the steps, so the test's count of two was only right by accident.
+- **Not changed:** drawing or resizing a rectangle, and dragging items or connector anchors, still add one undo step per tile.
+- **Known edge case:** after pasting and undoing the paste in the middle of drawing a connector, Redo stays enabled once the connector is finished. It brings back the paste and the old preview; one more Undo restores the finished connector.
+- **Security:** none.
+- **Verified:**
+  - A new test draws a connector over five tiles through the real interaction manager and stores, in both modes, then undoes and redoes it once. It failed before the fix.
+  - Headless Chromium, with a moving mouse between two nodes: the old build added three undo steps and one undo left the connector in place. The fixed build adds one; one undo removes the connector and keeps both nodes, and one redo brings it back.
+  - Lint, 242 lib tests, 41 server tests and the builds pass. The browser suite runs in CI on the pull request.
+
+---
+
 ## 2026-12-29 — CI: tests run on every pull request
 
 - **What:**
