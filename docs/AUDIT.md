@@ -6,6 +6,22 @@ Newest entries first.
 
 ---
 
+## 2026-12-29 — CI: tests run on every pull request
+
+- **What:**
+  - The `Run Tests` and `E2E Tests` workflows start on every pull request. Before, they only started on pull requests into `master` or `main`, so stacked pull requests were never tested.
+  - The test step is a plain `npm test`. It was `npm test -- --coverage || npm test`. npm doesn't pass that flag on to the workspaces, so it never produced coverage, and after a failure the `||` ran everything again and went green if the second run passed.
+  - `e2e-tests/README.md` says when the browser tests run.
+- **Why:** five open pull requests were waiting to be merged without a single CI result.
+- **Security:** no new permissions or secrets; both workflows stay read-only (`contents: read`). The Docker, Pages and release workflows still only react to runs on `master` or `main`.
+- **Cost:** a flaky test now fails the run instead of being retried silently.
+- **Verified:**
+  - Both files parse as YAML.
+  - The silent retry was reproduced in a small npm workspace: the first run fails, the second passes, and the step is green.
+  - `npm ci`, lint, `npm test` and `npm run build` pass locally on this branch.
+
+---
+
 ## 2026-11-09 — Fix: HTTP Basic Auth locked everyone out (upstream bug)
 
 - **What:** `docker-entrypoint.sh` hashed the Basic Auth password with `openssl passwd -bcrypt`, an option OpenSSL doesn't have. The hash came out empty, so every login, even with the correct password, got 401. The entrypoint now uses `openssl passwd -6` (SHA-512 crypt, which musl's `crypt()` used by nginx on Alpine verifies) and exits with an error instead of writing an empty hash.
