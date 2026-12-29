@@ -313,17 +313,12 @@ def test_connector_undo_redo(driver):
     ActionChains(driver).send_keys('\ue00c').perform()  # Escape
     time.sleep(0.5)
 
-    # --- Undo connector (create + update = 2 history entries) ---
-    print("\n5. Undoing connector (2 steps: update then create)...")
-    click_undo(driver)
-    polylines_mid = count_connector_polylines(driver)
-    state_mid = get_scene_state(driver)
-    print(f"   After undo 1: polylines={polylines_mid}, scene={state_mid}")
-
+    # --- Undo connector (drawing one is a single history entry) ---
+    print("\n5. Undoing connector (1 step)...")
     click_undo(driver)
     polylines_undo = count_connector_polylines(driver)
     state_undo = get_scene_state(driver)
-    print(f"   After undo 2: polylines={polylines_undo}, scene={state_undo}")
+    print(f"   After undo: polylines={polylines_undo}, scene={state_undo}")
     save_screenshot(driver, "conn_04_after_undo")
 
     assert polylines_undo < connector_polylines or (
@@ -339,9 +334,8 @@ def test_connector_undo_redo(driver):
     print(f"   Images after undo: {imgs_after_undo} (nodes should still be there)")
     assert imgs_after_undo == 2, f"Expected 2 images after undoing connector, got {imgs_after_undo}"
 
-    # --- Redo connector (2 steps: create then update) ---
-    print("\n6. Redoing connector (2 steps)...")
-    click_redo(driver)
+    # --- Redo connector ---
+    print("\n6. Redoing connector (1 step)...")
     click_redo(driver)
     time.sleep(0.5)
 
@@ -360,8 +354,7 @@ def test_connector_undo_redo(driver):
     print("   Connector restored by redo.")
 
     # --- Undo/redo cycle again ---
-    print("\n7. Undoing connector again (2 steps)...")
-    click_undo(driver)
+    print("\n7. Undoing connector again (1 step)...")
     click_undo(driver)
     time.sleep(0.5)
 
@@ -373,8 +366,7 @@ def test_connector_undo_redo(driver):
     ), "Second undo cycle did not remove connector"
     print("   Connector removed again.")
 
-    print("   Redoing connector again (2 steps)...")
-    click_redo(driver)
+    print("   Redoing connector again (1 step)...")
     click_redo(driver)
     time.sleep(0.5)
 

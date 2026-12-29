@@ -258,11 +258,13 @@ export const useScene = () => {
     [getState, setState, currentViewId, saveToHistoryBeforeChange]
   );
 
+  // `skipHistory` is for the later steps of one gesture: its first change
+  // already saved the state to undo to.
   const updateConnector = useCallback(
-    (id: string, updates: Partial<Connector>) => {
+    (id: string, updates: Partial<Connector>, skipHistory = false) => {
       if (!currentViewId) return;
 
-      saveToHistoryBeforeChange();
+      if (!skipHistory) saveToHistoryBeforeChange();
       const newState = reducers.view({
         action: 'UPDATE_CONNECTOR',
         payload: { id, ...updates },
