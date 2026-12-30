@@ -204,35 +204,25 @@ def test_rectangle_undo_redo(driver):
     rect_polygons = polygons_after
     print(f"   Rectangle created. Store has {state_after['rectangles']} rectangle(s).")
 
-    # --- Undo rectangle ---
-    print("\n3. Undoing rectangle...")
-    # Rectangle draw creates 1 history entry (createRectangle) + potentially
-    # updateRectangle calls during drag. Undo until rectangles are 0.
-    max_undos = 5
-    for i in range(max_undos):
-        click_undo(driver)
-        state_undo = get_scene_state(driver)
-        if isinstance(state_undo, dict) and state_undo.get("rectangles", 0) == 0:
-            print(f"   Rectangle removed after {i+1} undo(s). State: {state_undo}")
-            break
-    else:
-        state_undo = get_scene_state(driver)
-        pytest.fail(f"Rectangle still present after {max_undos} undos. State: {state_undo}")
+    # --- Undo rectangle (drawing one is a single history entry) ---
+    print("\n3. Undoing rectangle (1 step)...")
+    click_undo(driver)
+    state_undo = get_scene_state(driver)
+    assert isinstance(state_undo, dict) and state_undo.get("rectangles") == 0, (
+        f"One undo did not remove the rectangle. State: {state_undo}"
+    )
 
     polygons_undo = count_svg_polygons(driver)
     save_screenshot(driver, "rect_03_after_undo")
     print(f"   Polygons after undo: {polygons_undo}")
 
     # --- Redo rectangle ---
-    print("\n4. Redoing rectangle...")
-    # Redo same number of times as we undid
-    redo_count = i + 1
-    for j in range(redo_count):
-        click_redo(driver)
+    print("\n4. Redoing rectangle (1 step)...")
+    click_redo(driver)
 
     state_redo = get_scene_state(driver)
     polygons_redo = count_svg_polygons(driver)
-    print(f"   After {redo_count} redo(s): polygons={polygons_redo}, state={state_redo}")
+    print(f"   After redo: polygons={polygons_redo}, state={state_redo}")
     save_screenshot(driver, "rect_04_after_redo")
 
     assert isinstance(state_redo, dict) and state_redo.get("rectangles", 0) > 0, (
@@ -241,9 +231,8 @@ def test_rectangle_undo_redo(driver):
     print("   Rectangle restored by redo.")
 
     # --- Undo again to verify cycle ---
-    print("\n5. Undoing rectangle again...")
-    for _ in range(redo_count):
-        click_undo(driver)
+    print("\n5. Undoing rectangle again (1 step)...")
+    click_undo(driver)
 
     state_undo2 = get_scene_state(driver)
     assert isinstance(state_undo2, dict) and state_undo2.get("rectangles", 0) == 0, (
@@ -251,9 +240,8 @@ def test_rectangle_undo_redo(driver):
     )
     print("   Rectangle removed again.")
 
-    print("\n   Redoing rectangle again...")
-    for _ in range(redo_count):
-        click_redo(driver)
+    print("\n   Redoing rectangle again (1 step)...")
+    click_redo(driver)
 
     state_redo2 = get_scene_state(driver)
     assert isinstance(state_redo2, dict) and state_redo2.get("rectangles", 0) > 0, (
@@ -310,30 +298,23 @@ def test_textbox_undo_redo(driver):
     )
     print(f"   TextBox created. Store has {state_after['textBoxes']} text box(es).")
 
-    # --- Undo text box (may take multiple steps) ---
-    print("\n3. Undoing text box...")
-    undo_steps = 0
-    max_undos = 5
-    for i in range(max_undos):
-        click_undo(driver)
-        undo_steps += 1
-        state_undo = get_scene_state(driver)
-        print(f"   After undo {i+1}: state={state_undo}")
-        if isinstance(state_undo, dict) and state_undo.get("textBoxes", 0) == 0:
-            break
-    else:
-        pytest.fail(f"TextBox still present after {max_undos} undos. State: {state_undo}")
+    # --- Undo text box (placing one is a single history entry) ---
+    print("\n3. Undoing text box (1 step)...")
+    click_undo(driver)
+    state_undo = get_scene_state(driver)
+    assert isinstance(state_undo, dict) and state_undo.get("textBoxes") == 0, (
+        f"One undo did not remove the text box. State: {state_undo}"
+    )
 
     save_screenshot(driver, "text_03_after_undo")
-    print(f"   TextBox removed after {undo_steps} undo(s).")
+    print("   TextBox removed.")
 
     # --- Redo text box ---
-    print("\n4. Redoing text box...")
-    for _ in range(undo_steps):
-        click_redo(driver)
+    print("\n4. Redoing text box (1 step)...")
+    click_redo(driver)
 
     state_redo = get_scene_state(driver)
-    print(f"   After {undo_steps} redo(s): state={state_redo}")
+    print(f"   After redo: state={state_redo}")
     save_screenshot(driver, "text_04_after_redo")
 
     assert isinstance(state_redo, dict) and state_redo.get("textBoxes", 0) > 0, (
@@ -343,16 +324,14 @@ def test_textbox_undo_redo(driver):
 
     # --- Second undo/redo cycle ---
     print("\n5. Second undo/redo cycle...")
-    for _ in range(undo_steps):
-        click_undo(driver)
+    click_undo(driver)
     state_undo2 = get_scene_state(driver)
     assert isinstance(state_undo2, dict) and state_undo2.get("textBoxes", 0) == 0, (
         f"Second undo failed. State: {state_undo2}"
     )
     print("   TextBox removed again.")
 
-    for _ in range(undo_steps):
-        click_redo(driver)
+    click_redo(driver)
     state_redo2 = get_scene_state(driver)
     assert isinstance(state_redo2, dict) and state_redo2.get("textBoxes", 0) > 0, (
         f"Second redo failed. State: {state_redo2}"
