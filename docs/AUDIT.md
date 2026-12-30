@@ -6,6 +6,29 @@ Newest entries first.
 
 ---
 
+## 2026-12-30 — Fix: every mouse gesture is one undo step
+
+- **What:**
+  - Drawing, resizing or dragging a rectangle, dragging nodes, text boxes, selections or connector anchors, adding a waypoint and dragging it, and placing a text box are one undo step each. Before, they added a step for every tile the pointer crossed. A text box added one for every mouse event, so after 50 of them undo could no longer get back to before the text box.
+  - The rule is in `processMouseUpdate` in `useInteractionManager.ts`, which every mouse event passes through: the first change of a gesture saves the state to undo to, the rest joins that step. A gesture is one mouse press; for a new text box and a connector drawn click by click it lasts until the item is placed.
+  - `joinLastStep` in `useScene.ts` replaces the `skipHistory` argument of `updateConnector`, so no mode file deals with the history any more. `saveToHistory` in both stores takes `isSameStep`: such a change adds no step, but it still drops the steps to redo.
+  - Undo or redo in the middle of a gesture ends it. Ctrl+Z during a drag puts the item back and ignores the rest of that mouse press; before, it went back one tile and the drag carried on. While a text box was being placed or a rectangle drawn, it could take away the item under the pointer, and the next mouse move threw an error.
+  - The browser tests for rectangles and text boxes click undo and redo once each. They used to try up to five times.
+- **Why:** this finishes "Fix: undo removes a drawn connector in one step" (below) for the other gestures.
+- **Fixed edge case:** pasting and undoing the paste in the middle of drawing a connector no longer leaves Redo enabled with an outdated state.
+- **Known limits:**
+  - A connector given up with Escape, or a text box dropped outside the canvas, no longer comes back on undo, but it leaves one undo step that does nothing.
+  - A paste in the middle of a gesture is its own step, and the rest of the gesture belongs to it.
+  - Undo or redo while panning or drawing a lasso also stops that until the button is released.
+- **Not changed:** the side panels still add one step per typed character or slider value.
+- **Security:** none.
+- **Verified:**
+  - 36 new tests drive the real interaction manager and stores with mouse and keyboard events. 25 of the 40 tests in the file failed before the fix. Removing any single part of the fix makes at least one fail.
+  - Headless Chromium with a moving mouse, old and new build side by side: nine gestures, a click without movement, and undo or paste in the middle of a gesture. On the old build a drag added 2 to 6 steps and a text box up to 50; on the new build every gesture is one step, one undo and one redo.
+  - Lint, 411 lib tests, 407 server tests and the builds pass. The browser suite runs in CI on the pull request.
+
+---
+
 ## 2026-12-29 — Fix: undo removes a drawn connector in one step
 
 - **What:**

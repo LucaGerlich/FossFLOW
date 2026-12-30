@@ -45,6 +45,7 @@ export const useScene = () => {
     );
   const currentViewId = useUiStateStore((state) => state.view);
   const transactionInProgress = useRef(false);
+  const isSameStep = useRef(false);
 
   const modelStoreApi = useModelStoreApi();
   const sceneStoreApi = useSceneStoreApi();
@@ -151,9 +152,20 @@ export const useScene = () => {
       return;
     }
 
-    modelStoreApi.getState().actions.saveToHistory();
-    sceneStoreApi.getState().actions.saveToHistory();
+    modelStoreApi.getState().actions.saveToHistory(isSameStep.current);
+    sceneStoreApi.getState().actions.saveToHistory(isSameStep.current);
   }, [modelStoreApi, sceneStoreApi]);
+
+  // Changes made in here join the last undo step instead of adding one.
+  const joinLastStep = useCallback((changes: () => void) => {
+    isSameStep.current = true;
+
+    try {
+      changes();
+    } finally {
+      isSameStep.current = false;
+    }
+  }, []);
 
   const createModelItem = useCallback(
     (newModelItem: ModelItem, state?: State) => {
@@ -258,13 +270,11 @@ export const useScene = () => {
     [getState, setState, currentViewId, saveToHistoryBeforeChange]
   );
 
-  // `skipHistory` is for the later steps of one gesture: its first change
-  // already saved the state to undo to.
   const updateConnector = useCallback(
-    (id: string, updates: Partial<Connector>, skipHistory = false) => {
+    (id: string, updates: Partial<Connector>) => {
       if (!currentViewId) return;
 
-      if (!skipHistory) saveToHistoryBeforeChange();
+      saveToHistoryBeforeChange();
       const newState = reducers.view({
         action: 'UPDATE_CONNECTOR',
         payload: { id, ...updates },
@@ -544,6 +554,7 @@ export const useScene = () => {
     updateRectangle,
     deleteRectangle,
     transaction,
+    joinLastStep,
     placeIcon,
     copyObjectsToClipboard,
     pasteObjectsFromClipboard,

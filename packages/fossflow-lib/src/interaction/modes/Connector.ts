@@ -8,8 +8,6 @@ import {
 } from 'src/utils';
 import { ModeActions, Connector as ConnectorI } from 'src/types';
 
-// Drawing a connector is one undo step: createConnector saves the state before
-// it, and the updates that follow (preview and second click) skip the history.
 export const Connector: ModeActions = {
   entry: () => {
     setWindowCursor('crosshair');
@@ -50,7 +48,7 @@ export const Connector: ModeActions = {
           draft.anchors[1] = { id: generateId(), ref: { item: itemAtTile.id } };
         });
 
-        scene.updateConnector(connectorMode.id!, newConnector, true);
+        scene.updateConnector(connectorMode.id!, newConnector);
       } else {
         const newConnector = produce(connectorItem, (draft) => {
           draft.anchors[1] = {
@@ -59,7 +57,7 @@ export const Connector: ModeActions = {
           };
         });
 
-        scene.updateConnector(connectorMode.id!, newConnector, true);
+        scene.updateConnector(connectorMode.id!, newConnector);
       }
     }
   },
@@ -141,7 +139,7 @@ export const Connector: ModeActions = {
             }
           });
 
-          scene.updateConnector(currentMode.id, newConnector, true);
+          scene.updateConnector(currentMode.id, newConnector);
 
           // Don't delete connectors to empty space - they're valid
           // Only validate minimum path length will be handled by the update

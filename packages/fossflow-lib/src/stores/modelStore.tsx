@@ -19,7 +19,7 @@ export interface ModelStoreWithHistory extends Omit<ModelStore, 'actions'> {
     redo: () => boolean;
     canUndo: () => boolean;
     canRedo: () => boolean;
-    saveToHistory: () => void;
+    saveToHistory: (isSameStep?: boolean) => void;
     clearHistory: () => void;
   };
 }
@@ -51,10 +51,14 @@ const initialState = () => {
   return createStore<ModelStoreWithHistory>((set, get) => {
     const initialModel = { ...INITIAL_DATA };
 
-    const saveToHistory = () => {
+    // `isSameStep`: the change to come belongs to the last step. It adds none, but
+    // like every change it drops the steps to redo.
+    const saveToHistory = (isSameStep = false) => {
       set((state) => {
         const currentModel = extractModelData(state);
-        const newPast = [...state.history.past, currentModel];
+        const newPast = isSameStep
+          ? state.history.past
+          : [...state.history.past, currentModel];
 
         // Limit history size to prevent memory issues
         if (newPast.length > state.history.maxHistorySize) {
