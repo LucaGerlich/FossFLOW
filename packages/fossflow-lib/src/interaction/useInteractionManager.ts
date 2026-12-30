@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useModelStoreApi } from 'src/stores/modelStore';
 import { useUiStateStore, useUiStateStoreApi } from 'src/stores/uiStateStore';
-import { ModeActions, State, SlimMouseEvent, Mouse } from 'src/types';
+import { ModeActions, State, SlimMouseEvent, Mode, Mouse } from 'src/types';
 import { DialogTypeEnum } from 'src/types/ui';
 import { getMouse, getMissedMouseUp, getItemAtTile, generateId, incrementZoom, decrementZoom, isPointInPolygon, isWithinBounds } from 'src/utils';
 import { useResizeObserver } from 'src/hooks/useResizeObserver';
@@ -94,9 +94,21 @@ const getModeFunction = (mode: ModeActions, e: SlimMouseEvent) => {
   }
 };
 
+// A new text box and a connector drawn click by click follow the pointer from
+// their creation until they are placed, also while no button is held.
+const isPlacing = (mode: Mode) => {
+  return (
+    (mode.type === 'CONNECTOR' || mode.type === 'TEXTBOX') && mode.id !== null
+  );
+};
+
 export const useInteractionManager = () => {
   const rendererRef = useRef<HTMLElement | undefined>(undefined);
   const reducerTypeRef = useRef<string | undefined>(undefined);
+  // The mouse press whose gesture already has its undo step.
+  const pressWithStep = useRef<Mouse['mousedown']>(null);
+  // The mouse press whose gesture was ended by undo or redo.
+  const endedPress = useRef<Mouse['mousedown']>(null);
 
   const modeType = useUiStateStore((state) => state.mode.type);
   const rendererEl = useUiStateStore((state) => state.rendererEl);
@@ -132,7 +144,8 @@ export const useInteractionManager = () => {
             (uiState.connectorInteractionMode === 'drag' && connectorMode.id !== null);
 
           if (isConnectionInProgress && connectorMode.id) {
-            scene.deleteConnector(connectorMode.id);
+            const { id } = connectorMode;
+            scene.joinLastStep(() => scene.deleteConnector(id));
 
             uiState.actions.setMode({
               type: 'CONNECTOR',
@@ -159,9 +172,23 @@ export const useInteractionManager = () => {
 
       const isCtrlOrCmd = e.ctrlKey || e.metaKey;
 
+      // Undo and redo can take away the item a gesture is working on.
+      const endGesture = () => {
+        endedPress.current = uiState.mouse.mousedown;
+
+        if (uiState.mode.type === 'TEXTBOX') {
+          uiState.actions.setMode({
+            type: 'CURSOR',
+            showCursor: true,
+            mousedownItem: null
+          });
+        }
+      };
+
       if (isCtrlOrCmd && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
         if (canUndo) {
+          endGesture();
           undo();
         }
       }
@@ -173,6 +200,7 @@ export const useInteractionManager = () => {
       ) {
         e.preventDefault();
         if (canRedo) {
+          endGesture();
           redo();
         }
       }
@@ -286,8 +314,10 @@ export const useInteractionManager = () => {
       if (!rendererRef.current) return;
 
       const uiState = uiStateApi.getState();
+      const { mousedown } = nextMouse;
+      const isEnded = mousedown !== null && mousedown === endedPress.current;
 
-      if (skipModeUpdate) {
+      if (skipModeUpdate || isEnded) {
         uiState.actions.setMouse(nextMouse);
         return;
       }
@@ -325,7 +355,22 @@ export const useInteractionManager = () => {
         }
       }
 
-      modeFunction(baseState);
+      // One gesture is one undo step: its first change saves the state to undo to,
+      // the rest joins it.
+      const hasStep =
+        isPlacing(uiState.mode) ||
+        (mousedown !== null && mousedown === pressWithStep.current);
+
+      if (hasStep) {
+        scene.joinLastStep(() => modeFunction(baseState));
+      } else {
+        modeFunction(baseState);
+      }
+
+      if (modelStoreApi.getState().history.past !== model.history.past) {
+        pressWithStep.current = mousedown;
+      }
+
       reducerTypeRef.current = uiState.mode.type;
     },
     [uiStateApi, modelStoreApi, scene, rendererSize]

@@ -18,7 +18,7 @@ export interface SceneStoreWithHistory extends Omit<SceneStore, 'actions'> {
     redo: () => boolean;
     canUndo: () => boolean;
     canRedo: () => boolean;
-    saveToHistory: () => void;
+    saveToHistory: (isSameStep?: boolean) => void;
     clearHistory: () => void;
   };
 }
@@ -48,10 +48,14 @@ const initialState = () => {
       textBoxes: {}
     };
 
-    const saveToHistory = () => {
+    // `isSameStep`: the change to come belongs to the last step. It adds none, but
+    // like every change it drops the steps to redo.
+    const saveToHistory = (isSameStep = false) => {
       set((state) => {
         const currentScene = extractSceneData(state);
-        const newPast = [...state.history.past, currentScene];
+        const newPast = isSameStep
+          ? state.history.past
+          : [...state.history.past, currentScene];
 
         // Limit history size
         if (newPast.length > state.history.maxHistorySize) {
